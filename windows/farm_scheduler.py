@@ -49,6 +49,7 @@ def build_submission_command(
     working_directory=None,
     wrap_command=False,
     node="",
+    job_name=None,
 ):
     """Build an LSF or Slurm submission command for a script or shell command."""
     scheduler = normalize_scheduler(scheduler)
@@ -59,6 +60,8 @@ def build_submission_command(
         node = str(node or "").strip()
         if node:
             options.extend(("-w", shlex.quote(node)))
+        if job_name:
+            options.append(f"--job-name={shlex.quote(str(job_name))}")
         options.extend((
             f"--output={shlex.quote(str(output_path))}",
             f"--error={shlex.quote(str(error_path))}",
@@ -73,8 +76,12 @@ def build_submission_command(
             "-q", shlex.quote(queue),
             "-o", shlex.quote(str(output_path)),
             "-e", shlex.quote(str(error_path)),
-            f"/bin/bash -lc {shlex.quote(command)}" if wrap_command else shlex.quote(command),
         ]
+        if job_name:
+            options.extend(("-J", shlex.quote(str(job_name))))
+        options.append(
+            f"/bin/bash -lc {shlex.quote(command)}" if wrap_command else shlex.quote(command)
+        )
 
     submission = " ".join(options)
     if working_directory:

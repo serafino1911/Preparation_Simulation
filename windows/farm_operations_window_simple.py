@@ -162,7 +162,7 @@ class FarmOperationsWindow_simple:
         return "Slurm" if normalize_scheduler(self.farm_config.get('scheduler')) == "slurm" else "LSF"
 
     def _build_scheduler_submission(
-        self, command, output_path, error_path, working_directory=None, wrap_command=False
+        self, command, output_path, error_path, working_directory=None, wrap_command=False, job_name=None
     ):
         return build_submission_command(
             self.farm_config.get('scheduler', 'lsf - bjobs'),
@@ -173,6 +173,7 @@ class FarmOperationsWindow_simple:
             node=self.farm_config.get('slurm_node', ''),
             working_directory=working_directory,
             wrap_command=wrap_command,
+            job_name=job_name,
         )
     
     def setup_ui(self):
@@ -2225,7 +2226,7 @@ class FarmOperationsWindow_simple:
                 target_client.exec_command(f'rm -f "{bsub_out}" "{bsub_err}"')
 
                 bsub_command = self._build_scheduler_submission(
-                    script_path, bsub_out, bsub_err, working_directory=work_folder
+                    script_path, bsub_out, bsub_err, working_directory=work_folder, job_name="GPUNT"
                 )
                 stdin, stdout, stderr = target_client.exec_command(bsub_command)
                 output = stdout.read().decode().strip()
@@ -2688,7 +2689,7 @@ class FarmOperationsWindow_simple:
 
             self.log_message(f"Sottomissione job CALMET con {self._scheduler_label()}...")
             bsub_command = self._build_scheduler_submission(
-                script_path, bsub_out, bsub_err, working_directory=work_folder
+                script_path, bsub_out, bsub_err, working_directory=work_folder, job_name="GCMET"
             )
             stdin, stdout, stderr = target_client.exec_command(bsub_command)
             output = stdout.read().decode().strip()
@@ -2903,7 +2904,7 @@ class FarmOperationsWindow_simple:
 
             self.log_message(f"Sottomissione job CALPUFF con {self._scheduler_label()}...")
             bsub_command = self._build_scheduler_submission(
-                script_path, bsub_out, bsub_err, working_directory=work_folder
+                script_path, bsub_out, bsub_err, working_directory=work_folder, job_name="GPUFF"
             )
             stdin, stdout, stderr = target_client.exec_command(bsub_command)
             output = stdout.read().decode().strip()
@@ -3116,7 +3117,7 @@ class FarmOperationsWindow_simple:
 
             self.log_message(f"Sottomissione job CALPOST con {self._scheduler_label()}...")
             bsub_command = self._build_scheduler_submission(
-                script_path, bsub_out, bsub_err, working_directory=work_folder
+                script_path, bsub_out, bsub_err, working_directory=work_folder, job_name="GCPOST"
             )
             stdin, stdout, stderr = target_client.exec_command(bsub_command)
             output = stdout.read().decode().strip()
@@ -3427,7 +3428,7 @@ class FarmOperationsWindow_simple:
                 target_client.exec_command(f'rm -f "{bsub_out}" "{bsub_err}"')
 
                 bsub_command = self._build_scheduler_submission(
-                    script_path, bsub_out, bsub_err, working_directory=work_folder
+                    script_path, bsub_out, bsub_err, working_directory=work_folder, job_name="GAGG"
                 )
                 stdin, stdout, stderr = target_client.exec_command(bsub_command)
                 output = stdout.read().decode().strip()
@@ -3794,7 +3795,7 @@ class FarmOperationsWindow_simple:
                 target_client.exec_command(f'rm -f "{bsub_out}" "{bsub_err}"')
 
                 bsub_command = self._build_scheduler_submission(
-                    script_path, bsub_out, bsub_err, working_directory=work_folder
+                    script_path, bsub_out, bsub_err, working_directory=work_folder, job_name="GMEAN"
                 )
                 stdin, stdout, stderr = target_client.exec_command(bsub_command)
                 output = stdout.read().decode().strip()
@@ -4422,6 +4423,12 @@ class FarmOperationsWindow_simple:
                 target_client.exec_command(f'chmod +x "{script_path}"')
                 target_client.exec_command(f'rm -f "{bsub_out}" "{bsub_err}"')
 
+                job_name_map = {
+                    'meteo_puntuale': 'GMPTS',
+                    'meteo_campo': 'GMCTS',
+                }
+                job_name = job_name_map.get(timeseries_kind)
+
                 script_path = f'source {work_folder}/.venv/bin/activate; {script_path}'
                 bsub_command = self._build_scheduler_submission(
                     script_path,
@@ -4429,6 +4436,7 @@ class FarmOperationsWindow_simple:
                     bsub_err,
                     working_directory=work_folder,
                     wrap_command=True,
+                    job_name=job_name,
                 )
                 stdin, stdout, stderr = target_client.exec_command(bsub_command)
                 output = stdout.read().decode().strip()
@@ -4889,7 +4897,7 @@ class FarmOperationsWindow_simple:
                 target_client.exec_command(f'rm -f "{bsub_out}" "{bsub_err}"')
 
                 bsub_command = self._build_scheduler_submission(
-                    script_path, bsub_out, bsub_err, working_directory=work_folder
+                    script_path, bsub_out, bsub_err, working_directory=work_folder, job_name="GPERC"
                 )
                 stdin, stdout, stderr = target_client.exec_command(bsub_command)
                 output = stdout.read().decode().strip()

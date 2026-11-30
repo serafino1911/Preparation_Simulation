@@ -1123,6 +1123,7 @@ class MeteoWindow:
                     partition=farm_config.get("slurm_partition", ""),
                     node=farm_config.get("slurm_node", ""),
                     working_directory=work_folder,
+                    job_name="GMETEO",
                 )
                 stdin, stdout, stderr = target_client.exec_command(submission_command)
                 output = stdout.read().decode().strip()
