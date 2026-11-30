@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 from windows.map_tiles import configure_tkintermapview
+from windows.calpuff_window import get_species_description
 
 # Import opzionali per la mappa
 try:
@@ -470,8 +471,13 @@ class AreaSourceEditorWindow:
         row += 1
         
         # Tassi di emissione
+        species_desc = get_species_description(self.temp_dir)
+        ttk.Label(scrollable_frame, text=f"Specie configurate: {species_desc}", 
+                 font=('Arial', 9, 'bold'), foreground='#0066cc').grid(row=row, column=0, columnspan=2, sticky=tk.W, pady=(5, 0))
+        row += 1
+        
         ttk.Label(scrollable_frame, text="Tassi di Emissione:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        ttk.Label(scrollable_frame, text="(separati da virgola)").grid(row=row+1, column=0, sticky=tk.W)
+        ttk.Label(scrollable_frame, text="(separati da virgola nell'ordine delle specie sopra)").grid(row=row+1, column=0, sticky=tk.W)
         self.fields['emis_rates'] = ttk.Entry(scrollable_frame, width=30)
         self.fields['emis_rates'].grid(row=row, column=1, rowspan=2, pady=5, padx=5)
         row += 2

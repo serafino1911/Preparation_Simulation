@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 from windows.map_tiles import configure_tkintermapview
+from windows.calpuff_window import get_species_description
 
 # Import opzionali per la mappa
 try:
@@ -697,11 +698,16 @@ class VolumeSourceEditorWindow:
         emis_frame.columnconfigure(0, weight=1)
         row += 1
         
-        ttk.Label(emis_frame, text="Inserisci i tassi di emissione separati da virgola\n(es: 2.00E-002, 3.00E-002)", 
-                 font=('Arial', 8, 'italic')).grid(row=0, column=0, sticky=tk.W, pady=(0, 5))
+        # Descrizione con lista delle specie
+        species_desc = get_species_description(self.temp_dir)
+        ttk.Label(emis_frame, text=f"Specie configurate: {species_desc}", 
+                 font=('Arial', 9, 'bold'), foreground='#0066cc').grid(row=0, column=0, sticky=tk.W, pady=(0, 10))
+        
+        ttk.Label(emis_frame, text="Inserisci i tassi di emissione separati da virgola nell'ordine delle specie sopra\n(es: 2.00E-002, 3.00E-002)", 
+                 font=('Arial', 8, 'italic')).grid(row=1, column=0, sticky=tk.W, pady=(0, 5))
         
         emis_entry = ttk.Entry(emis_frame, textvariable=self.emis_rates_str, width=50)
-        emis_entry.grid(row=1, column=0, sticky=(tk.W, tk.E), pady=5, padx=5)
+        emis_entry.grid(row=2, column=0, sticky=(tk.W, tk.E), pady=5, padx=5)
         
         # Checkbox per salvare nel database
         ttk.Checkbutton(

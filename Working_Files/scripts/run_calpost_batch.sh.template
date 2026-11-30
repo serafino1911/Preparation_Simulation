@@ -79,7 +79,7 @@ for INP_FILE in "${INP_FILES[@]}"; do
 
     if [ -z "${WANTED_DATE}" ]; then
         echo "⚠ WARNING: data non trovata nel nome file ${INP_NAME}, skip copia CON"
-        rm -f "${CALPOST_DIR}"/CALPUFF*.CON "${CALPOST_DIR}"/calmet.dat "${CALPOST_DIR}"/calmet_*.dat
+        rm -f "${CALPOST_DIR}"/CALPUFF*.CON  "${CALPOST_DIR}"/calpuff*
     elif compgen -G "${CALPOST_DIR}/*${WANTED_DATE}*.CON" > /dev/null; then
         echo "✓ File CON per ${WANTED_DATE} già presente in ${CALPOST_DIR}"
     elif [ -d "${CALPUFF_DATA_DIR}" ]; then
@@ -99,13 +99,13 @@ for INP_FILE in "${INP_FILES[@]}"; do
         for OUTPUT_FILE in CALPOST_*.LST *.CSV *.GRD *.ASC *.DAT; do
             if [ -f "${OUTPUT_FILE}" ]; then
                 cp -f "${OUTPUT_FILE}" "${CALPOST_DATA_DIR}/${OUTPUT_FILE}"
-                sleep 1
+                sleep 0.5
                 rm -f "${OUTPUT_FILE}"
             fi
         done
         echo "✓ Completato: ${INP_NAME}"
     fi
 done
-rm -f "${CALPOST_DIR}"/CALPUFF*.CON "${CALPOST_DIR}"/calmet.dat "${CALPOST_DIR}"/calmet_*.dat
+rm -f "${CALPOST_DIR}"/CALPUFF*.CON  "${CALPOST_DIR}"/calpuff*
 
 echo "=== Batch CALPOST completato ==="

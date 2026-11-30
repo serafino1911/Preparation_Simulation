@@ -93,11 +93,17 @@ for INP_FILE in "${INP_FILES[@]}"; do
         EXPECTED_DAT=$(find "${CALMET_DIR}" -maxdepth 1 -type f \( -iname "${METDATA}_${DATE_C}.dat" -o -iname "calmet.dat" \) | head -n 1)
         if [ -n "${EXPECTED_DAT}" ]; then
             cp "${EXPECTED_DAT}" "${CALMET_DATA_DIR}/${INP_BASENAME}.dat"
+            echo "✓ File .dat copiato: ${CALMET_DATA_DIR}/${INP_BASENAME}.dat"
+            rm -f "${EXPECTED_DAT}"
+            echo "✓ File .dat originale rimosso: ${EXPECTED_DAT}"
         else
             echo "⚠ WARNING: file .dat non trovato (atteso: ${METDATA}_${DATE_C}.dat, case-insensitive)"
         fi
         if [ -f "${CALMET_DIR}/list.lst" ]; then
             cp "${CALMET_DIR}/list.lst" "${CALMET_DATA_DIR}/${INP_BASENAME}.lst"
+            echo "✓ File list.lst copiato: ${CALMET_DATA_DIR}/${INP_BASENAME}.lst"
+            rm -f "${CALMET_DIR}/list.lst"
+            echo "✓ File list.lst originale rimosso: ${CALMET_DIR}/list.lst"
         fi
         echo "✓ Completato: ${INP_NAME}"
     fi
@@ -107,6 +113,10 @@ for INP_FILE in "${INP_FILES[@]}"; do
     rm -f "${CALMET_DIR}"/wrf_*.m2d "${CALMET_DIR}"/wrf_*.m3d
     rm -f "${CALMET_DIR}/${EXPECTED_DAT}"
     echo "✓ File WRF rimossi"
+    if [ -n "${EXPECTED_DAT}" ]; then
+        echo "✓ File .dat originale rimosso: ${EXPECTED_DAT}"
+    fi
+    echo "✓ Pulizia completata"
     
 
 done

@@ -583,3 +583,33 @@ class CalpuffWindow:
         
         except Exception as e:
             messagebox.showerror("Errore", f"Errore durante il salvataggio:\n{str(e)}")
+
+
+def get_species_description(temp_dir):
+    """
+    Legge le specie dalla configurazione e ritorna una descrizione formattata.
+    
+    Args:
+        temp_dir: Path della directory temporanea della configurazione
+        
+    Returns:
+        str: Descrizione formattata delle specie (es: "SO₂, NO₂, PM10, O₃")
+        oppure "Nessuna specie configurata" se non ce ne sono
+    """
+    try:
+        config_file = Path(temp_dir) / 'calpuff_config.json'
+        if config_file.exists():
+            with open(config_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                species_dict = data.get('species', {})
+                
+                if species_dict:
+                    # Mantieni l'ordine di inserimento (preservato in Python 3.7+)
+                    species_names = list(species_dict.keys())
+                    return ", ".join(species_names)
+        
+        return "Nessuna specie configurata"
+    
+    except Exception as e:
+        print(f"Errore durante la lettura delle specie: {e}")
+        return "Errore nella lettura delle specie"

@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 from windows.map_tiles import configure_tkintermapview
+from windows.calpuff_window import get_species_description
 
 # Import opzionali per la mappa
 try:
@@ -536,10 +537,15 @@ class RoadSourceEditor:
         emis_frame.columnconfigure(0, weight=1)
         row += 1
         
-        ttk.Label(emis_frame, text="Inserire i tassi in (g/s/m) separati da virgola (es: 2.0E-2, 3.0E-2):").grid(row=0, column=0, sticky=tk.W, pady=5)
+        # Descrizione con lista delle specie
+        species_desc = get_species_description(self.main_window.temp_dir)
+        ttk.Label(emis_frame, text=f"Specie configurate: {species_desc}", 
+                 font=('Arial', 9, 'bold'), foreground='#0066cc').grid(row=0, column=0, sticky=tk.W, pady=(0, 10))
+        
+        ttk.Label(emis_frame, text="Inserire i tassi in (g/s/m) separati da virgola nell'ordine delle specie sopra (es: 2.0E-2, 3.0E-2):").grid(row=1, column=0, sticky=tk.W, pady=5)
         
         self.emis_rates_var = tk.StringVar(value=', '.join(str(x) for x in self.emis_rates))
-        ttk.Entry(emis_frame, textvariable=self.emis_rates_var, width=50).grid(row=1, column=0, sticky=(tk.W, tk.E), pady=5)
+        ttk.Entry(emis_frame, textvariable=self.emis_rates_var, width=50).grid(row=2, column=0, sticky=(tk.W, tk.E), pady=5)
         
         # === AGGIORNA MAPPA ===
         map_button_frame = ttk.Frame(scrollable_frame)

@@ -72,8 +72,6 @@ class CalmetWindow:
                 # Carica i dati nelle variabili
                 self.start_date.set(data.get('start_date', self.start_date.get()))
                 self.end_date.set(data.get('end_date', self.end_date.get()))
-                self.month_calmet.set(data.get('month_calmet', False))
-                self.month_calpuff.set(data.get('month_calpuff', False))
                 self.number_of_day.set(data.get('number_of_day', 1))
                 self.wrf_path.set(data.get('wrf_path', ''))
                 self.calmet_output.set(data.get('calmet_output', 'Auto'))
@@ -223,12 +221,7 @@ class CalmetWindow:
         ttk.Entry(date_frame, textvariable=self.end_date, width=20).grid(row=0, column=3, sticky=(tk.W, tk.E), pady=5, padx=5)
         
         ttk.Label(date_frame, text="Numero Giorni:").grid(row=1, column=0, sticky=tk.W, pady=5)
-        ttk.Entry(date_frame, textvariable=self.number_of_day, width=20).grid(row=1, column=1, sticky=(tk.W, tk.E), pady=5, padx=(5, 15))
-        
-        check_frame = ttk.Frame(date_frame)
-        check_frame.grid(row=1, column=2, columnspan=2, sticky=tk.W, pady=5)
-        ttk.Checkbutton(check_frame, text="Month CALMET", variable=self.month_calmet).pack(side=tk.LEFT, padx=(0, 15))
-        ttk.Checkbutton(check_frame, text="Month CALPUFF", variable=self.month_calpuff).pack(side=tk.LEFT)
+        ttk.Entry(date_frame, textvariable=self.number_of_day, width=20).grid(row=1, column=1, columnspan=3, sticky=(tk.W, tk.E), pady=5, padx=(5, 15))
         
         # === SEZIONE PERCORSI ===
         path_frame = ttk.LabelFrame(scrollable_frame, text="Percorsi e Output", padding="10")
@@ -239,9 +232,6 @@ class CalmetWindow:
         
         ttk.Label(path_frame, text="WRF Path:").grid(row=0, column=0, sticky=tk.W, pady=5)
         ttk.Entry(path_frame, textvariable=self.wrf_path, width=30).grid(row=0, column=1, columnspan=3, sticky=(tk.W, tk.E), pady=5, padx=5)
-        
-        ttk.Label(path_frame, text="CALMET Output:").grid(row=1, column=0, sticky=tk.W, pady=5)
-        ttk.Entry(path_frame, textvariable=self.calmet_output, width=20).grid(row=1, column=1, sticky=(tk.W, tk.E), pady=5, padx=(5, 15))
         
         ttk.Label(path_frame, text="CALMET Data:").grid(row=1, column=2, sticky=tk.W, pady=5)
         ttk.Entry(path_frame, textvariable=self.calmet_data, width=20).grid(row=1, column=3, sticky=(tk.W, tk.E), pady=5, padx=5)
