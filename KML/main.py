@@ -58,13 +58,44 @@ def inside(poly, point):
     path = mpltPath.Path(poly)
     return path.contains_point(point)
 
-def load_csv_file_conf(csv_file):
+def _resolve_variable(csv_file, configured_variable, content):
+    if configured_variable is not None:
+        configured_variable = configured_variable.strip()
+        if configured_variable:
+            return configured_variable
+
+    folder_name = os.path.basename(os.path.dirname(os.path.abspath(csv_file)))
+    if folder_name.isalpha() and 2 <= len(folder_name) <= 6:
+        return folder_name
+
+    if content and 'EACH RECEPTOR' in content[0].upper():
+        for line in content[1:]:
+            words = line.split()
+            if words:
+                return words[0]
+
+    return None
+
+
+def _prefix_kml_filename(kml_file, variable):
+    if not variable:
+        return kml_file
+
+    directory, filename = os.path.split(kml_file)
+    prefix = f'{variable}_'
+    if not filename.casefold().startswith(prefix.casefold()):
+        filename = prefix + filename
+    return os.path.join(directory, filename) if directory else filename
+
+
+def load_csv_file_conf(csv_file, variable=None):
     """
     Reads a CSV file and returns a dataframe.
     """
     with open(csv_file, 'r') as csv_f:
         content = csv_f.readlines()
         dataframe = []
+    variable = _resolve_variable(csv_file, variable, content)
     for i,line in enumerate(content):
         if X_COL in line or X_COL.upper() in line or X_COL.capitalize() in line:
             start = i
@@ -85,7 +116,7 @@ def load_csv_file_conf(csv_file):
         dataframe[column] = dataframe[column].astype(float)
     if SCALE != 1:
         dataframe['value'] = dataframe['value'] * SCALE
-    return dataframe
+    return dataframe, variable
 
 def dataframe_contures(dataframe):
     """
@@ -456,6 +487,8 @@ def from_csv_to_kml_configurated(csv_file, configuration, kml_file_name =None):
     get_proj()
     
     NAME = os.path.basename(csv_file).split('.')[0]
+    dataframe, variable = load_csv_file_conf(csv_file, VARIABLE)
+    VARIABLE = variable
     if BASE is None:
         kml_file = csv_file.lower().replace('.csv', '.kml')
     else:
@@ -463,16 +496,16 @@ def from_csv_to_kml_configurated(csv_file, configuration, kml_file_name =None):
 
     timestap = time.time()
     kml_file = kml_file.replace('.kml', f'_{int(timestap)}.kml')
-    dataframe = load_csv_file_conf(csv_file)
+    if kml_file_name:
+        kml_file = kml_file_name
+    kml_file = _prefix_kml_filename(kml_file, variable)
+
     poly, list_x, list_y = dataframe_contures(dataframe)
     dataframe = dataframe_manipulation(dataframe)
     lim = [dataframe['dec_x'].min(), dataframe['dec_x'].max(), dataframe['dec_y'].min(), dataframe['dec_y'].max()]
     e_ne = (lim[0],lim[2]) 
     e_nw = (lim[1],lim[2])
     
-    if kml_file_name:
-        kml_file = kml_file_name
-
     with open(kml_file, 'w') as kml_f:
         write_first_chunk(kml_f, lim)
         MAX_SCALE_DYN = write_middle_chuncks(kml_f, poly)

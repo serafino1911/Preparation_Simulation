@@ -343,7 +343,7 @@ def process_spray_files(config: SprayConfig, output: Text, root: Tk) -> None:
                         
                         base_name = Path(file_path).stem
                         # Generate KML
-                        new_kml =  new_kml = Path(config.kml_output_dir) / f'{base_name}_{config.kml_variable}_{readable_time}.kml'
+                        new_kml = Path(config.kml_output_dir) / f'{base_name}_{readable_time}.kml'
                         from_csv_to_kml_configurated(temp_csv_path, params, new_kml)
                         
 

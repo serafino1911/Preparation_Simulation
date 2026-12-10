@@ -18,6 +18,10 @@ if not source_root.is_dir():
 destination_root.mkdir(parents=True, exist_ok=True)
 
 time_pattern = re.compile(r"^(?P<year>\d{4})_M(?P<month>\d{2})_D(?P<day>\d{2})_")
+unit_pattern = re.compile(
+    r"CONCENTRATION\s+VALUES\s+AT\s+EACH\s+RECEPTOR\s*\(([^()\r\n]+)\)",
+    re.IGNORECASE,
+)
 
 
 def parse_time_key(file_name):
@@ -110,15 +114,16 @@ def period_units(granularity):
     return 'hours/year processed'
 
 
-def report_title(granularity, percentile):
+def report_title(granularity, percentile, unit):
     if abs(percentile - int(percentile)) < 1e-6:
         perc_label = str(int(percentile))
     else:
         perc_label = f"{percentile:g}"
-    return (
+    title = (
         f"        1   P{perc_label} {granularity.upper()} PERCENTILE "
-        "CONCENTRATION VALUES AT EACH RECEPTOR  (g/m**3)"
+        "CONCENTRATION VALUES AT EACH RECEPTOR"
     )
+    return f"{title}  ({unit})" if unit else title
 
 
 def percentile_slug(percentile):
@@ -145,9 +150,13 @@ def compute_percentile(values, percentile):
 def load_csv_dataset(csv_path):
     with csv_path.open('r', encoding='utf-8', newline='') as handle:
         fieldnames = None
+        unit = None
         for raw_line in handle:
             if not raw_line.strip():
                 continue
+            match = unit_pattern.search(raw_line)
+            if match:
+                unit = match.group(1).strip() or None
             columns = next(csv.reader([raw_line]))
             if {'x_km', 'y_km', 'value'} <= {normalized_name(col) for col in columns}:
                 fieldnames = columns
@@ -173,7 +182,7 @@ def load_csv_dataset(csv_path):
             return
 
         key_cols = sort_key_columns([col for col in fieldnames if col not in concentration_cols])
-        yield dict(key_cols=key_cols, concentration_cols=concentration_cols)
+        yield dict(key_cols=key_cols, concentration_cols=concentration_cols, unit=unit)
 
         for row in chain(sample_rows, reader):
             if not any(cleaned_cell(row, col) for col in fieldnames):
@@ -198,6 +207,7 @@ def merge_period(files_for_period):
     aggregate = {}
     key_cols = None
     concentration_cols = None
+    unit = None
     base_row_count = 0
     files_used = 0
 
@@ -216,6 +226,20 @@ def merge_period(files_for_period):
             skipped.append(file_path.name)
             warnings.append(f"Schema non compatibile, file ignorato: {file_path.name}")
             continue
+
+        if unit and dataset['unit'] and dataset['unit'] != unit:
+            dataset_rows.close()
+            skipped.append(file_path.name)
+            warnings.append(
+                f"Unita di misura non compatibile, file ignorato: {file_path.name} "
+                f"({dataset['unit']} invece di {unit})"
+            )
+            continue
+
+        if not dataset['unit']:
+            warnings.append(f"Unita di misura non trovata: {file_path.name}")
+        elif not unit:
+            unit = dataset['unit']
 
         if key_cols is None:
             key_cols = dataset['key_cols']
@@ -269,6 +293,7 @@ def merge_period(files_for_period):
         receptors=aggregate,
         concentration_cols=concentration_cols,
         files_used=files_used,
+        unit=unit,
     ), warnings, skipped
 
 
@@ -350,7 +375,7 @@ for parameter_dir in parameter_dirs:
                 output_name = f"percentile_{percentile_slug(percentile)}_{granularity}_{period_key}.csv"
                 output_path = granularity_dir / output_name
                 with output_path.open('w', encoding='utf-8', newline='') as out_handle:
-                    out_handle.write(report_title(granularity, percentile) + "\n\n")
+                    out_handle.write(report_title(granularity, percentile, result['unit']) + "\n\n")
                     out_handle.write(f"                   {parameter_name}          1\n")
                     out_handle.write(f"                   ({result['files_used']} {period_units(granularity)})\n")
                     out_handle.write("RECEPTOR\n")
