@@ -1919,13 +1919,14 @@ class FarmOperationsWindow:
             remote_config_dir = str(PurePosixPath(remote_job_dir) / "configurations")
             remote_script_path = str(PurePosixPath(remote_job_dir) / "run_remote_kml.py")
             remote_config_path = str(PurePosixPath(remote_job_dir) / "kml_config.json")
-            remote_main_path = str(PurePosixPath(remote_job_dir) / "main.py")
             remote_scale_path = str(PurePosixPath(remote_config_dir) / "scale_new_new_color.txt")
             bsub_out = str(PurePosixPath(remote_job_dir) / 'kml_output.log')
             bsub_err = str(PurePosixPath(remote_job_dir) / 'kml_error.log')
 
             local_root = Path(__file__).resolve().parent.parent
-            local_main_path = local_root / 'KML' / 'main.py'
+            module_name = 'main_array' if kml_config.get('use_custom_scale', False) else 'main'
+            remote_main_path = str(PurePosixPath(remote_job_dir) / f"{module_name}.py")
+            local_main_path = local_root / 'KML' / f'{module_name}.py'
             local_scale_path = local_root / 'KML' / 'configurations' / 'scale_new_new_color.txt'
 
             if not local_main_path.exists():
@@ -1948,9 +1949,11 @@ class FarmOperationsWindow:
                 f"{shlex.quote(remote_config_dir)} "
                 f"{shlex.quote(output_dir)}"
             )
+
             stdin, stdout, stderr = target_client.exec_command(mkdir_command)
             mkdir_error = stderr.read().decode().strip()
             mkdir_status = stdout.channel.recv_exit_status()
+
             if mkdir_status != 0:
                 raise RuntimeError(mkdir_error or f"Impossibile creare le cartelle remote (exit code {mkdir_status})")
 
@@ -1958,6 +1961,7 @@ class FarmOperationsWindow:
                 "python/run_remote_kml.py.template",
                 {
                     "TPL_CONFIG_FILENAME_LITERAL": json.dumps("kml_config.json"),
+                    "TPL_KML_MODULE": module_name,
                 },
             )
 
@@ -5103,6 +5107,7 @@ class FarmOperationsWindow:
             warnings = summary.get('warnings', [])
             skipped = summary.get('skipped_files', [])
             requested_percentiles = summary.get('requested_percentiles', percentiles)
+            parameter_maximums = summary.get('parameter_maximums', {})
 
             def _fmt_percentile(value):
                 try:
@@ -5124,6 +5129,11 @@ class FarmOperationsWindow:
             self.log_message(f"File output creati: {summary.get('outputs_created', 0)}")
 
             for parameter_name in sorted(details.keys()):
+                maximum = parameter_maximums.get(parameter_name)
+                self.log_message(
+                    f"  - {parameter_name}: massimo valori in ingresso="
+                    f"{maximum if maximum is not None else 'non disponibile'}"
+                )
                 for granularity, gran_summary in details[parameter_name].items():
                     self.log_message(
                         f"  - {parameter_name}/{granularity.upper()}: "

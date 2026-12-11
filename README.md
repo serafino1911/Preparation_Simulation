@@ -116,6 +116,29 @@ La finestra iniziale (`ui_config_tool.py`) espone i pulsanti:
     - esegue prepare, upload INP e launch job;
     - da qui si possono aprire anche Meteo e configurazione puntuale.
 
+### Riepilogo percentili
+
+Il file `percentile_summary.json` riporta in `parameter_maximums` il massimo
+valore di ingresso per parametro tra i periodi e i recettori elaborati, non il
+massimo dei percentili calcolati. File saltati e recettori esclusi
+dall'intersezione delle griglie non contribuiscono; se non ci sono valori
+validi, il massimo e `null`. Il massimo appare anche nel log della UI per
+l'esecuzione non in background.
+
+### KML remoto: scala definita da utente
+
+Nella configurazione KML remota, il pulsante **Scala definita da utente** permette
+di inserire da 2 a 400 soglie numeriche finite, strettamente crescenti, separate
+da virgole (ad esempio `0, 0.5, 2, 10`; usare il punto decimale). Salvare la
+finestra delle soglie, quindi salvare la configurazione KML o avviare il job.
+Soglie e checkbox vengono conservate nella configurazione KML.
+
+Selezionando **Usa scala definita da utente**, le soglie sostituiscono Livelli,
+Min/Max e Scala statica: i colori e le posizioni nella legenda sono
+proporzionali ai valori, sotto la prima soglia non viene colorato nulla e
+dall'ultima soglia in poi si usa il colore massimo. Disattivando la checkbox
+si ripristina la scala automatica senza cancellare le soglie salvate.
+
 ### Chi chiama cosa (come e quando)
 
 | Caller | Trigger (quando) | Chiamata (come) | Finestra aperta |

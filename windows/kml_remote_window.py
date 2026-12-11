@@ -3,9 +3,26 @@ Finestra per configurare la generazione remota dei KML.
 """
 
 import json
+import math
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
+
+
+def parse_custom_scale(text):
+    """Converte e valida le soglie separate da virgole."""
+    parts = text.split(',')
+    if len(parts) > 400:
+        raise ValueError("La scala può contenere al massimo 400 valori.")
+    try:
+        values = [float(part.strip()) for part in parts]
+    except ValueError as exc:
+        raise ValueError("Inserisci numeri separati da virgola, usando il punto decimale.") from exc
+    if len(values) < 2 or not all(math.isfinite(value) for value in values):
+        raise ValueError("Inserisci almeno due numeri finiti.")
+    if any(left >= right for left, right in zip(values, values[1:])):
+        raise ValueError("I valori devono essere strettamente crescenti.")
+    return values
 
 
 class KMLRemoteWindow:
@@ -28,6 +45,8 @@ class KMLRemoteWindow:
         self.projin = tk.StringVar(value="utm")
         self.projout = tk.StringVar(value="WGS84")
         self.static = tk.BooleanVar(value=False)
+        self.use_custom_scale = tk.BooleanVar(value=False)
+        self.custom_scale_values = []
         self.max_scale = tk.DoubleVar(value=130.0)
         self.min_scale = tk.DoubleVar(value=0.0)
         self.x_col = tk.StringVar(value="x_km")
@@ -117,6 +136,16 @@ class KMLRemoteWindow:
         self.projin.set(data.get('projin', self.projin.get()))
         self.projout.set(data.get('projout', self.projout.get()))
         self.static.set(bool(data.get('static', self.static.get())))
+        self.use_custom_scale.set(bool(data.get('use_custom_scale', False)))
+        loaded_scale = data.get('custom_scale_values', [])
+        if isinstance(loaded_scale, list):
+            self.custom_scale_values = loaded_scale
+        else:
+            messagebox.showwarning(
+                "Attenzione", "La scala personalizzata salvata non è valida.",
+                parent=self.parent,
+            )
+            self.custom_scale_values = []
         self.max_scale.set(float(data.get('max_scale', self.max_scale.get())))
         self.min_scale.set(float(data.get('min_scale', self.min_scale.get())))
         self.x_col.set(data.get('x_col', self.x_col.get()))
@@ -174,31 +203,48 @@ class KMLRemoteWindow:
         self._add_entry(form_frame, 0, "Nome job:", self.job_name)
         self._add_entry(form_frame, 0, "Cartella payload remota:", self.remote_payload_root, column_offset=2)
         self._add_entry(form_frame, 1, "Cartella output remota:", self.remote_output_dir)
-        self._add_entry(form_frame, 2, "Livelli:", self.levels)
+        self.levels_entry = self._add_entry(form_frame, 2, "Livelli:", self.levels)
         self._add_entry(form_frame, 2, "Variabile:", self.variable, column_offset=2)
         self._add_entry(form_frame, 3, "Zona:", self.zone)
         self._add_entry(form_frame, 3, "Proj in:", self.projin, column_offset=2)
         self._add_entry(form_frame, 4, "Proj out:", self.projout)
 
-        ttk.Checkbutton(
+        self.static_checkbutton = ttk.Checkbutton(
             form_frame,
             text="Scala statica",
             variable=self.static,
-        ).grid(row=4, column=2, columnspan=2, sticky=tk.W, padx=6, pady=4)
+        )
+        self.static_checkbutton.grid(row=4, column=2, columnspan=2, sticky=tk.W, padx=6, pady=4)
+
+        custom_scale_frame = ttk.Frame(form_frame)
+        custom_scale_frame.grid(row=1, column=2, columnspan=2, sticky=tk.W, padx=6)
+        ttk.Checkbutton(
+            custom_scale_frame,
+            text="Usa scala definita da utente",
+            variable=self.use_custom_scale,
+            command=self._update_scale_controls,
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            custom_scale_frame,
+            text="Scala definita da utente",
+            command=self.open_custom_scale_dialog,
+        ).pack(side=tk.LEFT, padx=(8, 0))
 
         ttk.Label(
             form_frame,
             text=(
                 "Lascia vuota la cartella output per salvare i KML accanto ai CSV. "
                 "Se la imposti, verra ricreata all'interno la stessa struttura delle cartelle sorgenti. "
-                "Se Variabile e vuota, verra inferita dalla prima sottocartella sotto ogni cartella sorgente selezionata."
+                "Se Variabile e vuota, verra inferita dalla prima sottocartella sotto ogni cartella sorgente selezionata. "
+                "La scala definita da utente sostituisce Livelli, Min/Max e Scala statica."
             ),
             foreground="gray40",
             wraplength=720,
         ).grid(row=5, column=0, columnspan=4, sticky=tk.W, pady=(2, 8))
 
-        self._add_entry(form_frame, 6, "Max scale:", self.max_scale)
-        self._add_entry(form_frame, 6, "Min scale:", self.min_scale, column_offset=2)
+        self.max_scale_entry = self._add_entry(form_frame, 6, "Max scale:", self.max_scale)
+        self.min_scale_entry = self._add_entry(form_frame, 6, "Min scale:", self.min_scale, column_offset=2)
+        self._update_scale_controls()
         self._add_entry(form_frame, 7, "Colonna X:", self.x_col)
         self._add_entry(form_frame, 7, "Colonna Y:", self.y_col, column_offset=2)
         self._add_entry(form_frame, 8, "Colonna valori:", self.val_col)
@@ -284,13 +330,59 @@ class KMLRemoteWindow:
             padx=(0, 6),
             pady=4,
         )
-        ttk.Entry(parent, textvariable=variable).grid(
+        entry = ttk.Entry(parent, textvariable=variable)
+        entry.grid(
             row=row,
             column=column_offset + 1,
             sticky=(tk.W, tk.E),
             padx=(0, 12),
             pady=4,
         )
+        return entry
+
+    def _update_scale_controls(self):
+        state = 'disabled' if self.use_custom_scale.get() else 'normal'
+        for control in (self.levels_entry, self.min_scale_entry, self.max_scale_entry,
+                        self.static_checkbutton):
+            control.configure(state=state)
+
+    def open_custom_scale_dialog(self):
+        dialog = tk.Toplevel(self.window)
+        dialog.title("Scala definita da utente")
+        dialog.geometry("720x400")
+        dialog.minsize(500, 250)
+        dialog.transient(self.window)
+        dialog.grab_set()
+        frame = ttk.Frame(dialog, padding=12)
+        frame.pack(fill=tk.BOTH, expand=True)
+        ttk.Label(
+            frame,
+            text="Inserisci da 2 a 400 valori crescenti, separati da virgola. Usa il punto decimale.",
+            wraplength=650,
+        ).pack(anchor=tk.W, pady=(0, 8))
+        buttons = ttk.Frame(frame)
+        buttons.pack(side=tk.BOTTOM, anchor=tk.E, pady=(10, 0))
+        text_frame = ttk.Frame(frame)
+        text_frame.pack(fill=tk.BOTH, expand=True)
+        entry = tk.Text(text_frame, width=70, height=12, wrap=tk.WORD, undo=True)
+        entry.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar = ttk.Scrollbar(text_frame, orient=tk.VERTICAL, command=entry.yview)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        entry.configure(yscrollcommand=scrollbar.set)
+        entry.insert('1.0', ', '.join(str(value) for value in self.custom_scale_values))
+        entry.focus_set()
+
+        def save_values():
+            try:
+                values = parse_custom_scale(entry.get('1.0', 'end-1c'))
+            except ValueError as exc:
+                messagebox.showerror("Scala non valida", str(exc), parent=dialog)
+                return
+            self.custom_scale_values = values
+            dialog.destroy()
+
+        ttk.Button(buttons, text="Salva", command=save_values).pack(side=tk.LEFT, padx=4)
+        ttk.Button(buttons, text="Annulla", command=dialog.destroy).pack(side=tk.LEFT, padx=4)
 
     def _collect_selected_source_folders(self):
         if self.source_folder_listbox is None:
@@ -373,6 +465,8 @@ class KMLRemoteWindow:
             'projin': self.projin.get().strip(),
             'projout': self.projout.get().strip(),
             'static': bool(self.static.get()),
+            'use_custom_scale': bool(self.use_custom_scale.get()),
+            'custom_scale_values': self.custom_scale_values,
             'max_scale': float(self.max_scale.get()),
             'min_scale': float(self.min_scale.get()),
             'x_col': self.x_col.get().strip(),
@@ -387,6 +481,10 @@ class KMLRemoteWindow:
             'source_folders': source_folders,
         }
         self._validate_config_data(config_data)
+        if config_data['use_custom_scale']:
+            config_data['custom_scale_values'] = parse_custom_scale(
+                ','.join(str(value) for value in self.custom_scale_values)
+            )
         return config_data
 
     def _validate_config_data(self, config_data):
@@ -400,10 +498,16 @@ class KMLRemoteWindow:
             raise ValueError("Inserisci i nomi delle colonne X, Y e valori.")
         if not config_data['source_folders']:
             raise ValueError("Seleziona o aggiungi almeno una cartella sorgente.")
-        if config_data['levels'] <= 0:
-            raise ValueError("Il numero di livelli deve essere positivo.")
-        if config_data['max_scale'] < config_data['min_scale']:
-            raise ValueError("Max scale deve essere maggiore o uguale a Min scale.")
+        if config_data['use_custom_scale']:
+            values = config_data['custom_scale_values']
+            if not isinstance(values, list):
+                raise ValueError("La scala definita da utente non è valida.")
+            parse_custom_scale(','.join(str(value) for value in values))
+        else:
+            if config_data['levels'] <= 0:
+                raise ValueError("Il numero di livelli deve essere positivo.")
+            if config_data['max_scale'] < config_data['min_scale']:
+                raise ValueError("Max scale deve essere maggiore o uguale a Min scale.")
 
     def save_config(self, show_message=True):
         """Salva la configurazione locale in temp_config."""

@@ -17,7 +17,7 @@ if not source_root.is_dir():
 
 destination_root.mkdir(parents=True, exist_ok=True)
 
-time_pattern = re.compile(r"^(?P<year>\d{4})_M(?P<month>\d{2})_D(?P<day>\d{2})_")
+time_pattern = re.compile(r"(?P<year>\d{4})_M(?P<month>\d{2})_D(?P<day>\d{2})_")
 unit_pattern = re.compile(
     r"CONCENTRATION\s+VALUES\s+AT\s+EACH\s+RECEPTOR\s*\(([^()\r\n]+)\)",
     re.IGNORECASE,
@@ -135,16 +135,16 @@ def percentile_slug(percentile):
 def compute_percentile(values, percentile):
     ordered = sorted(value for value in values if value == value)
     if not ordered:
-        return None
+        return None, None
     size = len(ordered)
     if size == 1:
-        return ordered[0]
+        return ordered[0], ordered[-1]
 
     rank = (percentile / 100.0) * (size - 1)
     lower_idx = int(rank)
     upper_idx = min(lower_idx + 1, size - 1)
     weight = rank - lower_idx
-    return ordered[lower_idx] * (1.0 - weight) + ordered[upper_idx] * weight
+    return ordered[lower_idx] * (1.0 - weight) + ordered[upper_idx] * weight, ordered[-1]
 
 
 def load_csv_dataset(csv_path):
@@ -312,6 +312,7 @@ summary = dict(
     warnings=[],
     skipped_files=[],
     details={},
+    parameter_maximums={},
 )
 
 for parameter_dir in parameter_dirs:
@@ -325,6 +326,7 @@ for parameter_dir in parameter_dirs:
     parameter_name = parameter_dir.name
     summary['parameters_processed'] += 1
     summary['details'][parameter_name] = {}
+    summary['parameter_maximums'][parameter_name] = None
 
     grouped = dict(daily={}, monthly={}, annual={}, all={})
     unparsable = []
@@ -385,7 +387,10 @@ for parameter_dir in parameter_dirs:
                     for key, entry in result['receptors'].items():
                         output_row = dict(key)
                         for idx, conc_col in enumerate(result['concentration_cols']):
-                            pct_value = compute_percentile(entry['values'][idx], percentile)
+                            pct_value, max_value = compute_percentile(entry['values'][idx], percentile)
+                            current_max = summary['parameter_maximums'][parameter_name]
+                            if max_value is not None and (current_max is None or max_value > current_max):
+                                summary['parameter_maximums'][parameter_name] = max_value
                             output_row[conc_col] = (
                                 f"{pct_value:.6f}" if pct_value is not None else ''
                             )

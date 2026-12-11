@@ -4952,6 +4952,7 @@ class FarmOperationsWindow_simple:
             warnings = summary.get('warnings', [])
             skipped = summary.get('skipped_files', [])
             requested_percentiles = summary.get('requested_percentiles', percentiles)
+            parameter_maximums = summary.get('parameter_maximums', {})
 
             def _fmt_percentile(value):
                 try:
@@ -4973,6 +4974,11 @@ class FarmOperationsWindow_simple:
             self.log_message(f"File output creati: {summary.get('outputs_created', 0)}")
 
             for parameter_name in sorted(details.keys()):
+                maximum = parameter_maximums.get(parameter_name)
+                self.log_message(
+                    f"  - {parameter_name}: massimo valori in ingresso="
+                    f"{maximum if maximum is not None else 'non disponibile'}"
+                )
                 for granularity, gran_summary in details[parameter_name].items():
                     self.log_message(
                         f"  - {parameter_name}/{granularity.upper()}: "

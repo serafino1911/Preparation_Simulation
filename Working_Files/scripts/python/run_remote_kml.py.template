@@ -9,7 +9,7 @@ payload_dir = Path(__file__).resolve().parent
 os.chdir(payload_dir)
 sys.path.insert(0, str(payload_dir))
 
-from main import from_csv_to_kml_configurated
+from ${TPL_KML_MODULE} import from_csv_to_kml_configurated
 
 DEFAULT_CONFIG_NAME = ${TPL_CONFIG_FILENAME_LITERAL}
 
@@ -41,7 +41,7 @@ def infer_variable_name(csv_path, source_root, configured_variable):
 
 
 def build_configuration_tuple(config, variable_name):
-    return [
+    configuration = [
         int(config.get('levels', 400)),
         variable_name,
         str(config.get('zone', '32')),
@@ -60,6 +60,9 @@ def build_configuration_tuple(config, variable_name):
         float(config.get('x_scale_factor', 1.0)),
         float(config.get('y_scale_factor', 1.0)),
     ]
+    if config.get('use_custom_scale', False):
+        configuration.append(config.get('custom_scale_values'))
+    return configuration
 
 
 def resolve_output_dir(csv_path, source_root, working_folder, base_output_dir):
@@ -113,6 +116,14 @@ def main():
 
     with config_path.open('r', encoding='utf-8') as handle:
         config = json.load(handle)
+
+    if config.get('use_custom_scale', False):
+        from main_array import validate_custom_levels
+        try:
+            config['custom_scale_values'] = validate_custom_levels(config.get('custom_scale_values'))
+        except ValueError as exc:
+            print(f"ERRORE: scala personalizzata non valida: {exc}", file=sys.stderr)
+            raise SystemExit(13) from exc
 
     working_folder = Path(str(config.get('working_folder', payload_dir)).strip() or payload_dir)
     if not working_folder.is_absolute():
