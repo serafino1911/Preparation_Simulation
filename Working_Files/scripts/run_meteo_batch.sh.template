@@ -151,8 +151,13 @@ for INP_FILE in "${INP_FILES[@]}"; do
         continue
     fi
 
-    cp -f "${CALMET_SRC}" "${PRTMET_DIR}/"
-    cp -f "${INP_FILE}" "${PRTMET_DIR}/prtmet.inp"
+    if [ "${LINK_FILE}" = "1" ]; then
+        ln -sfn "${CALMET_SRC}" "${PRTMET_DIR}/"
+        ln -sfn "${INP_FILE}" "${PRTMET_DIR}/prtmet.inp"
+    else
+        cp -f "${CALMET_SRC}" "${PRTMET_DIR}/"
+        cp -f "${INP_FILE}" "${PRTMET_DIR}/prtmet.inp"
+    fi
 
     cd "${PRTMET_DIR}"
     "${PRTMET_EXE}" prtmet.inp > "${OUTPUT_DIR}/${INP_BASE}.log" 2> "${OUTPUT_DIR}/${INP_BASE}.err"
@@ -183,10 +188,6 @@ done
 echo "Completato: successi=${SUCCESS_COUNT}, errori=${FAIL_COUNT}"
 if [ ${FAIL_COUNT} -gt 0 ]; then
     exit 16
-fi
-
-if [ "${LINK_FILE}" = "1" ]; then
-    ln -sfn "${OUTPUT_DIR}" "${WORK_FOLDER}/meteo_output_link"
 fi
 
 echo "=== Launch Meteo Batch completato ==="

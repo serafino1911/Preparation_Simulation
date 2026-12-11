@@ -61,9 +61,6 @@ class MeteoWindow:
         self._parsed_domain = self._parse_domain_values()
 
         self.output_folder = tk.StringVar(value="METEODATA")
-        self.convert_var = tk.BooleanVar(value=True)
-        self.src_crs = tk.StringVar(value="EPSG:32632")
-        self.dst_crs = tk.StringVar(value="EPSG:4326")
         self.calmet_data = tk.StringVar(value="CALMETDATA")
         self.prtmet = tk.StringVar(value="PRTMET_v4.34/PRTMET")
         self.date_start = tk.StringVar(value="2023-01-01")
@@ -95,29 +92,22 @@ class MeteoWindow:
         ttk.Label(config_frame, text="OUTPUT_FOLDER:").grid(row=0, column=0, sticky=tk.W, pady=4)
         ttk.Entry(config_frame, textvariable=self.output_folder).grid(row=0, column=1, sticky=(tk.W, tk.E), pady=4, padx=(6, 14))
 
-        ttk.Label(config_frame, text="SRC_CRS:").grid(row=1, column=0, sticky=tk.W, pady=4)
-        ttk.Entry(config_frame, textvariable=self.src_crs).grid(row=1, column=1, sticky=(tk.W, tk.E), pady=4, padx=(6, 14))
+        ttk.Label(config_frame, text="CALMET_DATA:").grid(row=1, column=0, sticky=tk.W, pady=4)
+        ttk.Entry(config_frame, textvariable=self.calmet_data).grid(row=1, column=1, sticky=(tk.W, tk.E), pady=4, padx=(6, 14))
 
-        ttk.Label(config_frame, text="DST_CRS:").grid(row=1, column=2, sticky=tk.W, pady=4)
-        ttk.Entry(config_frame, textvariable=self.dst_crs).grid(row=1, column=3, sticky=(tk.W, tk.E), pady=4, padx=(6, 0))
+        ttk.Label(config_frame, text="PRTMET:").grid(row=1, column=2, sticky=tk.W, pady=4)
+        ttk.Entry(config_frame, textvariable=self.prtmet).grid(row=1, column=3, sticky=(tk.W, tk.E), pady=4, padx=(6, 0))
 
-        ttk.Label(config_frame, text="CALMET_DATA:").grid(row=2, column=0, sticky=tk.W, pady=4)
-        ttk.Entry(config_frame, textvariable=self.calmet_data).grid(row=2, column=1, sticky=(tk.W, tk.E), pady=4, padx=(6, 14))
+        ttk.Label(config_frame, text="DATE_START:").grid(row=2, column=0, sticky=tk.W, pady=4)
+        ttk.Entry(config_frame, textvariable=self.date_start).grid(row=2, column=1, sticky=(tk.W, tk.E), pady=4, padx=(6, 14))
 
-        ttk.Label(config_frame, text="PRTMET:").grid(row=2, column=2, sticky=tk.W, pady=4)
-        ttk.Entry(config_frame, textvariable=self.prtmet).grid(row=2, column=3, sticky=(tk.W, tk.E), pady=4, padx=(6, 0))
+        ttk.Label(config_frame, text="DATE_END:").grid(row=2, column=2, sticky=tk.W, pady=4)
+        ttk.Entry(config_frame, textvariable=self.date_end).grid(row=2, column=3, sticky=(tk.W, tk.E), pady=4, padx=(6, 0))
 
-        ttk.Label(config_frame, text="DATE_START:").grid(row=3, column=0, sticky=tk.W, pady=4)
-        ttk.Entry(config_frame, textvariable=self.date_start).grid(row=3, column=1, sticky=(tk.W, tk.E), pady=4, padx=(6, 14))
-
-        ttk.Label(config_frame, text="DATE_END:").grid(row=3, column=2, sticky=tk.W, pady=4)
-        ttk.Entry(config_frame, textvariable=self.date_end).grid(row=3, column=3, sticky=(tk.W, tk.E), pady=4, padx=(6, 0))
-
-        ttk.Checkbutton(config_frame, text="CONVERT", variable=self.convert_var).grid(row=4, column=0, sticky=tk.W, pady=4)
-        ttk.Checkbutton(config_frame, text="LINK_FILE", variable=self.link_file).grid(row=4, column=1, sticky=tk.W, pady=4)
+        ttk.Checkbutton(config_frame, text="LINK_FILE", variable=self.link_file).grid(row=3, column=0, sticky=tk.W, pady=4)
 
         ttk.Checkbutton(config_frame, text="Run in background with selected scheduler", variable=self.run_background).grid(
-            row=5, column=0, columnspan=4, sticky=tk.W, pady=(8, 2)
+            row=4, column=0, columnspan=4, sticky=tk.W, pady=(8, 2)
         )
 
         points_frame = ttk.LabelFrame(main, text="POINTS (selezione come Launch Puntuale)", padding="10")
@@ -165,7 +155,6 @@ class MeteoWindow:
         ttk.Button(actions, text="Create INP", command=self.create_inp).grid(row=0, column=1, sticky=(tk.W, tk.E), padx=4)
         ttk.Button(actions, text="Load INP", command=self.load_inp).grid(row=0, column=2, sticky=(tk.W, tk.E), padx=4)
         ttk.Button(actions, text="Launch Meteo", command=self.launch_meteo).grid(row=0, column=3, sticky=(tk.W, tk.E), padx=4)
-        ttk.Button(actions, text="Chiudi", command=self.window.destroy).grid(row=0, column=4, sticky=(tk.W, tk.E), padx=4)
 
     def _log(self, message):
         if self.farm_controller and hasattr(self.farm_controller, "log_message"):
@@ -222,9 +211,6 @@ class MeteoWindow:
             return
 
         self.output_folder.set(str(existing.get("OUTPUT_FOLDER", existing.get("METEODATA", self.output_folder.get()))))
-        self.convert_var.set(bool(existing.get("CONVERT", self.convert_var.get())))
-        self.src_crs.set(str(existing.get("SRC_CRS", self.src_crs.get())))
-        self.dst_crs.set(str(existing.get("DST_CRS", self.dst_crs.get())))
         self.calmet_data.set(str(existing.get("CALMET_DATA", self.calmet_data.get())))
         self.prtmet.set(str(existing.get("PRTMET", existing.get("INPUT_FOLDER", self.prtmet.get()))))
         self.link_file.set(bool(existing.get("LINK_FILE", self.link_file.get())))
@@ -379,9 +365,6 @@ class MeteoWindow:
 
         config = {
             "OUTPUT_FOLDER": self.output_folder.get().strip() or "METEODATA",
-            "CONVERT": bool(self.convert_var.get()),
-            "SRC_CRS": self.src_crs.get().strip() or "EPSG:32632",
-            "DST_CRS": self.dst_crs.get().strip() or "EPSG:4326",
             "CALMET_DATA": self.calmet_data.get().strip() or "CALMETDATA",
             "PRTMET": self.prtmet.get().strip() or "PRTMET_v4.34/PRTMET",
             "DATE_START": list(start_tuple),
