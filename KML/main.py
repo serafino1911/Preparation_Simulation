@@ -298,7 +298,8 @@ def write_middle_chuncks(kml_f, poly_list):
         color = COLOR_LIST[-1] if lev >= MAX_SCALE_DYN else COLOR_LIST[ind]
         kml_f.write('<Placemark>\n')
         kml_f.write(f"<name>Level {i + 1}: Conc({VARIABLE})={lev}</name>\n")
-        kml_f.write(f'<Style><LineStyle><color>{color}</color><width>1</width></LineStyle><PolyStyle><color>{color}</color><fill>1</fill></PolyStyle></Style>\n')
+        kml_f.write(f'<Style><LineStyle><color>{color}</color><width>1</width></LineStyle>'
+                    f'<PolyStyle><color>{color}</color><fill>1</fill></PolyStyle></Style>\n')
         kml_f.write(f'<ExtendedData><SchemaData schemaUrl="#{NAME}">\n')
         kml_f.write(f'<SimpleData name=" Conc({VARIABLE})">{lev}</SimpleData>\n')
         kml_f.write('</SchemaData></ExtendedData>\n')

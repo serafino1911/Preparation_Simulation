@@ -122,7 +122,7 @@ def load_csv_file_conf(csv_file, variable=None):
         dataframe['value'] = dataframe['value'] * SCALE
     return dataframe, variable
 
-def dataframe_contures(dataframe):
+def dataframe_contures(dataframe, levels=None):
     """
     Creates a graph from a dataframe.
     """
@@ -142,7 +142,7 @@ def dataframe_contures(dataframe):
     Z[:,-1] = 0
     list_x =  sorted(X.unique())
     list_y =  sorted(Y.unique())
-    cs = plt.contour(unique_x, unique_y, Z, LEVELS)
+    cs = plt.contour(unique_x, unique_y, Z, LEVELS if levels is None else levels)
     all_data = []
     
     # Use allsegs which works across matplotlib versions
@@ -281,7 +281,7 @@ def a_b(LAST):
         b = posibi[0]
     return a, b
 
-def write_middle_chuncks(kml_f, poly_list):
+def write_middle_chuncks(kml_f, poly_list, min_scale=None, max_scale=None):
     """
     Writes the middle chuncks of the KML file.
 
@@ -289,14 +289,19 @@ def write_middle_chuncks(kml_f, poly_list):
         kml_f : file to write the KML to
         poly_list : list of polygons to write to the KML file
     """
-    MAX_SCALE_DYN = MAX_SCALE if STATIC else max(lev.level for lev in poly_list)
+    if min_scale is None:
+        min_scale = MIN_SCALE
+    if max_scale is None:
+        MAX_SCALE_DYN = MAX_SCALE if STATIC else max(lev.level for lev in poly_list)
+    else:
+        MAX_SCALE_DYN = max_scale
     LAST = 'outer'
 
-    steps = np.linspace(MIN_SCALE, MAX_SCALE_DYN, num=429)
+    steps = np.linspace(min_scale, MAX_SCALE_DYN, num=429)
     for i, pol in enumerate(poly_list):
         stop = False
         lev = pol.level
-        if lev < MIN_SCALE:
+        if lev < min_scale:
             continue
         ind = min(range(len(steps)), key=lambda i: abs(steps[i] - lev))
         color = COLOR_LIST[-1] if lev >= MAX_SCALE_DYN else COLOR_LIST[ind]
@@ -461,103 +466,14 @@ def scale_position(value, levels):
 
 
 def scale_color(value, levels):
-    position = min(1.0, max(0.0, scale_position(value, levels)))
-    return COLOR_LIST[round(position * (len(COLOR_LIST) - 1))]
-
-
-def group_contour_rings(segments, kinds):
-    rings = []
-    for vertices, codes in zip(segments, kinds):
-        if len(vertices):
-            rings.extend(ring for ring in mpltPath.Path(vertices, codes).to_polygons() if len(ring) >= 3)
-    rings.sort(key=lambda ring: abs(np.sum(
-        ring[:-1, 0] * ring[1:, 1] - ring[1:, 0] * ring[:-1, 1]
-    )), reverse=True)
-
-    groups = []
-    parents = []
-    for index, ring in enumerate(rings):
-        containing = [i for i in range(index) if mpltPath.Path(rings[i]).contains_point(ring[0])]
-        parent = containing[-1] if containing else None
-        depth = 0 if parent is None else parents[parent][1] + 1
-        if depth % 2 == 0:
-            groups.append([ring])
-            group_index = len(groups) - 1
-        else:
-            group_index = parents[parent][0]
-            groups[group_index].append(ring)
-        parents.append((group_index, depth))
-    return groups
-
-
-def normalized_band_values(z, lower, upper):
-    low, high = map(Decimal.from_float, (lower, upper))
-    result = np.empty(z.shape, dtype=float)
-    for index, value in np.ndenumerate(z):
-        if not math.isfinite(value):
-            result[index] = value
-        elif value < lower:
-            result[index] = -1.0
-        elif value == lower:
-            result[index] = 0.0
-        elif value == upper:
-            result[index] = np.nextafter(1.0, np.inf)
-        elif value > upper:
-            result[index] = 2.0
-        else:
-            fraction = float((Decimal.from_float(float(value)) - low) / (high - low))
-            result[index] = max(np.nextafter(0.0, 1.0), min(np.nextafter(1.0, 0.0), fraction))
-    return result
+    steps = np.linspace(levels[0], levels[-1], num=429)
+    index = min(range(len(steps)), key=lambda i: abs(steps[i] - value))
+    return COLOR_LIST[-1] if value >= levels[-1] else COLOR_LIST[index]
 
 
 def write_custom_contours(kml_f, dataframe, levels):
-    x = dataframe['x_km']
-    y = dataframe['y_km']
-    unique_x = sorted(x.unique())
-    unique_y = sorted(y.unique())
-    z = np.array(dataframe['value'], dtype=float)
-    if x.iloc[0] == x.iloc[1]:
-        z = z.reshape(len(unique_x), len(unique_y)).T
-    else:
-        z = z.reshape(len(unique_y), len(unique_x))
-
-    fig, ax = plt.subplots()
-    try:
-        if max(abs(level) for level in levels) > 1e200:
-            bands = []
-            for index in range(len(levels)):
-                pair_index = min(index, len(levels) - 2)
-                normalized = normalized_band_values(z, levels[pair_index], levels[pair_index + 1])
-                contours = ax.contourf(unique_x, unique_y, normalized, levels=[0, 1], extend='max')
-                band_index = 1 if index == len(levels) - 1 else 0
-                bands.append((contours.allsegs[band_index], contours.allkinds[band_index]))
-        else:
-            # Matplotlib includes upper boundaries in the preceding band.
-            for level in levels[1:]:
-                mask = z == level
-                z[mask] = np.nextafter(z[mask], np.inf)
-            contours = ax.contourf(unique_x, unique_y, z, levels=levels, extend='max')
-            bands = zip(contours.allsegs, contours.allkinds)
-        for index, (segments, kinds) in enumerate(bands):
-            level = levels[index]
-            color = scale_color(level, levels)
-            for rings in group_contour_rings(segments, kinds):
-                kml_f.write('<Placemark>\n')
-                kml_f.write(f'<name>Level {index + 1}: Conc({VARIABLE})={level}</name>\n')
-                kml_f.write(f'<Style><LineStyle><color>{color}</color><width>1</width></LineStyle>'
-                            f'<PolyStyle><color>{color}</color><fill>1</fill></PolyStyle></Style>\n')
-                kml_f.write(f'<ExtendedData><SchemaData schemaUrl="#{NAME}">'
-                            f'<SimpleData name=" Conc({VARIABLE})">{level}</SimpleData>'
-                            '</SchemaData></ExtendedData>\n<Polygon>\n')
-                for ring_index, ring in enumerate(rings):
-                    boundary = 'outerBoundaryIs' if ring_index == 0 else 'innerBoundaryIs'
-                    lon, lat = converter_UTM_DEC(ring[:, 0], ring[:, 1])
-                    coords = ' '.join(f'{a},{b},0' for a, b in zip(lon, lat))
-                    kml_f.write(f'<{boundary}><LinearRing><coordinates>{coords}</coordinates>'
-                                f'</LinearRing></{boundary}>\n')
-                kml_f.write('</Polygon>\n</Placemark>\n')
-    finally:
-        plt.close(fig)
+    polygons, _, _ = dataframe_contures(dataframe, levels)
+    return write_middle_chuncks(kml_f, polygons, levels[0], levels[-1])
 
 
 def make_custom_scale(dx, sx, file_name, levels):
@@ -588,11 +504,18 @@ def make_custom_scale(dx, sx, file_name, levels):
                    point(start, 0.00124488953312607)]
         ET.SubElement(ring, 'coordinates').text = ' '.join(f'{x},{y},0' for x, y in corners)
 
-    for index, value in enumerate(levels):
+    low, high = map(Decimal.from_float, (levels[0], levels[-1]))
+    label_values = [low + (high - low) * index / 6 for index in range(7)]
+    label_values[0], label_values[-1] = low, high
+    for precision in range(6, 29):
+        labels = [format(value, f'.{precision}g') for value in label_values]
+        if len(set(labels)) == len(labels):
+            break
+
+    for index, label in enumerate(labels):
         placemark = ET.SubElement(document, 'Placemark')
-        label = str(value)
-        ET.SubElement(placemark, 'name').text = ('>= ' if index == len(levels) - 1 else '') + label
-        x, y = point(scale_position(value, levels), 0)
+        ET.SubElement(placemark, 'name').text = ('>= ' if index == 6 else '') + label
+        x, y = point(index / 6, 0)
         ET.SubElement(ET.SubElement(placemark, 'Point'), 'coordinates').text = f'{x},{y},0'
 
     scale_name = str(file_name).replace('.kml', '_scale.kml')

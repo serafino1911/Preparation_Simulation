@@ -37,11 +37,38 @@ class CustomScaleTests(unittest.TestCase):
         values = list(range(400))
         text = ',\n'.join(str(value) for value in values)
         self.assertEqual(parse_custom_scale(text), values)
+        self.assertEqual(parse_custom_scale('0\t0.25\n20'), [0.0, 0.25, 20.0])
         self.assertEqual(main_array.validate_custom_levels(values), values)
         with self.assertRaisesRegex(ValueError, '400'):
             parse_custom_scale(text + ', 400')
         with self.assertRaisesRegex(ValueError, '400'):
             main_array.validate_custom_levels(values + [400])
+
+    def test_dialog_loads_csv_scale(self):
+        window = KMLRemoteWindow.__new__(KMLRemoteWindow)
+        window.window = mock.Mock()
+        window.custom_scale_values = []
+        with tempfile.TemporaryDirectory() as temp_dir:
+            csv_path = Path(temp_dir) / 'scale.csv'
+            csv_path.write_text('0\t0.25\n20\n', encoding='utf-8')
+            with mock.patch('windows.kml_remote_window.tk.Toplevel') as toplevel, \
+                 mock.patch('windows.kml_remote_window.tk.Text') as text_widget, \
+                 mock.patch('windows.kml_remote_window.ttk.Frame'), \
+                 mock.patch('windows.kml_remote_window.ttk.Label'), \
+                 mock.patch('windows.kml_remote_window.ttk.Scrollbar'), \
+                 mock.patch('windows.kml_remote_window.ttk.Button') as button, \
+                 mock.patch('windows.kml_remote_window.filedialog.askopenfilename',
+                            return_value=str(csv_path)):
+                window.open_custom_scale_dialog()
+                load_csv = next(call.kwargs['command'] for call in button.call_args_list
+                                if call.kwargs.get('text') == 'Carica CSV')
+                load_csv()
+                text_widget.return_value.delete.assert_called_once()
+                self.assertEqual(
+                    text_widget.return_value.insert.call_args_list[-1].args,
+                    ('1.0', '0.0, 0.25, 20.0'),
+                )
+                toplevel.return_value.destroy.assert_not_called()
 
     def test_generate_contours_and_legend_with_400_levels(self):
         levels = [float(value) for value in range(400)]

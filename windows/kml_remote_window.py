@@ -4,14 +4,15 @@ Finestra per configurare la generazione remota dei KML.
 
 import json
 import math
+import re
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 
 def parse_custom_scale(text):
-    """Converte e valida le soglie separate da virgole."""
-    parts = text.split(',')
+    """Converte e valida le soglie separate da virgole, tab o righe."""
+    parts = re.split(r'[,;\t\r\n]+', text.strip())
     if len(parts) > 400:
         raise ValueError("La scala può contenere al massimo 400 valori.")
     try:
@@ -357,7 +358,7 @@ class KMLRemoteWindow:
         frame.pack(fill=tk.BOTH, expand=True)
         ttk.Label(
             frame,
-            text="Inserisci da 2 a 400 valori crescenti, separati da virgola. Usa il punto decimale.",
+            text="Inserisci da 2 a 400 valori crescenti, separati da virgola, tab o righe. Usa il punto decimale.",
             wraplength=650,
         ).pack(anchor=tk.W, pady=(0, 8))
         buttons = ttk.Frame(frame)
@@ -381,6 +382,24 @@ class KMLRemoteWindow:
             self.custom_scale_values = values
             dialog.destroy()
 
+        def load_csv():
+            file_path = filedialog.askopenfilename(
+                title="Carica scala da CSV",
+                filetypes=[("File CSV", "*.csv"), ("Tutti i file", "*.*")],
+                parent=dialog,
+            )
+            if not file_path:
+                return
+            try:
+                with open(file_path, 'r', encoding='utf-8-sig') as handle:
+                    values = parse_custom_scale(handle.read())
+            except (OSError, UnicodeError, ValueError) as exc:
+                messagebox.showerror("CSV non valido", str(exc), parent=dialog)
+                return
+            entry.delete('1.0', tk.END)
+            entry.insert('1.0', ', '.join(str(value) for value in values))
+
+        ttk.Button(buttons, text="Carica CSV", command=load_csv).pack(side=tk.LEFT, padx=4)
         ttk.Button(buttons, text="Salva", command=save_values).pack(side=tk.LEFT, padx=4)
         ttk.Button(buttons, text="Annulla", command=dialog.destroy).pack(side=tk.LEFT, padx=4)
 
