@@ -7,4 +7,5 @@ paramiko>=1.0.0
 tkintermapview>=1.29
 pandas
 matplotlib
+contourpy>=1.0
 
